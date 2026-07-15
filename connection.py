@@ -18,8 +18,7 @@ EVENT_HUBNAME = os.getenv("EVENT_HUBNAME")
 
 
 
-def send_to_event_hub(ride_data=None, batch_size=1):
-
+def send_to_event_hub(ride_data=None):
     try:
         # Initialize Event Hub Producer Client
         producer = EventHubProducerClient.from_connection_string(
@@ -27,30 +26,28 @@ def send_to_event_hub(ride_data=None, batch_size=1):
             eventhub_name=EVENT_HUBNAME
         )
         
-        # Prepare ride records
-        ride_json = json.dumps(ride_data) 
-        
-        # Create batch of events
-        event_batch = producer.create_batch()
-
+        # We use a context manager to ensure the producer resources are safely opened & closed
+        with producer:
+            # Prepare ride records
+            ride_json = json.dumps(ride_data) 
             
-        # Create event with ride data 
-        event = EventData(ride_json)
+            # Create a properly initialized batch of events
+            event_batch = producer.create_batch()
             
-        # Add event to batch
-        event_batch.add(event)
+            # Create event with ride data 
+            event = EventData(ride_json)
+                
+            # Add event to the batch
+            event_batch.add(event)
 
-        # Send batch to Event Hub
-        producer.send_batch(event_batch)
-        
-        producer.close()
-
+            # Send the batch to Event Hub
+            producer.send_batch(event_batch)
+            
         return "Successfully sent to Event Hub"
         
     except Exception as e:
         print(f"Error sending data to Event Hub: {str(e)}")
         return False
-
 
 
 if __name__ == "__main__":
